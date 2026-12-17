@@ -1,0 +1,58 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Погода • MCP</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(155deg,#daeaff,#f6f9ff 55%,#e0f6f7);color:#152d51;font:16px/1.5 "Segoe UI",sans-serif}
+main{width:min(760px,94%);margin:auto;min-height:100dvh;display:flex;flex-direction:column;padding:22px 0}
+header,form,.row{display:flex;align-items:center;gap:12px}header{justify-content:space-between}
+b{font-size:19px}small,footer{color:#506589}button,input{font:inherit;border:0;border-radius:14px;padding:11px 16px}
+button{color:#2051ac;background:white;cursor:pointer}button:hover{background:#e8f1ff}button:disabled{opacity:.55}
+#intro{text-align:center;margin:auto 0;padding:40px 0}h1{font-size:clamp(28px,5vw,40px);letter-spacing:-1px;margin:6px}
+p{margin:4px 0 24px;color:#516789}.row{justify-content:center;flex-wrap:wrap}
+form,article{background:white;border-radius:22px;padding:18px 22px;box-shadow:0 6px 26px #2959980c}
+form{padding:9px;margin-top:18px}input{flex:1;min-width:0}form button,.user{background:#245ad1;color:white}form button:hover{background:#18449e}
+.user{width:fit-content;max-width:90%;margin:20px 0 12px auto;border-radius:18px 18px 4px 18px;padding:10px 17px}
+article{font-size:18px}details{font-size:14px;color:#13705e;margin-top:10px;border-top:1px solid #edf1f8;padding-top:8px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#334766}
+footer{text-align:center;font-size:13px;padding-top:10px}#chat{overflow-wrap:anywhere}#bottom{margin-top:auto}
+@media(max-width:520px){button,input{padding:10px;font-size:14px}article{padding:14px}small{display:block}}
+</style>
+<main><header><div><b>Погода</b> <small> &nbsp; Open-Meteo · MCP</small></div><button onclick="location.reload()">＋ Новый чат</button></header>
+<section id="intro">
+<svg width="155" height="110" viewBox="0 0 155 110" aria-hidden="true"><circle cx="100" cy="43" r="36" fill="#ffbf43"/><path fill="#90beff" d="M37 99a26 26 0 0 1-2-52 36 36 0 0 1 69 9 22 22 0 1 1 5 43Z"/><path fill="white" d="M43 101a21 21 0 0 1 2-42 29 29 0 0 1 55 6 19 19 0 1 1 8 36Z"/></svg>
+<h1>Где узнать погоду?</h1><p>Назовите город, чтобы узнать температуру, условия и скорость ветра.</p>
+<div class="row"><button>Екатеринбург</button><button>Казань</button><button>Москва</button></div></section>
+<div id="chat" aria-live="polite"></div><div id="bottom">
+<form><input aria-label="Вопрос о погоде" placeholder="Какая сейчас погода в Екатеринбурге?" required maxlength="500" autocomplete="off"><button>Спросить ↑</button></form>
+<footer>VseLLM · openai/gpt-6.2-sol</footer></div></main>
+<script>
+const form=document.querySelector('form'),input=document.querySelector('input'),messages=[]
+function add(parent,type,text){const el=document.createElement(type);el.textContent=text;parent.append(el);return el}
+document.querySelectorAll('.row button').forEach(b=>b.onclick=()=>{input.value='Какая сейчас погода в городе '+b.textContent+'?';form.requestSubmit()})
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const q=input.value.trim()
+ if(!q||input.disabled)return
+ intro.hidden=true
+ input.value=''
+ input.disabled=form.querySelector('button').disabled=true
+ add(chat,'div',q).className='user'
+ const box=add(chat,'article','Запрашиваю данные…')
+ window.scrollTo(0,document.body.scrollHeight)
+ const turn={role:'user',content:q}
+ try{
+ const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([...messages.slice(-8),turn])})
+ const a=await r.json()
+ box.textContent=a.answer
+ if(a.data)messages.push(turn,{role:'assistant',content:a.answer})
+ for(const step of a.log){
+ const d=add(box,'details','')
+ if(!step.ok)d.style.color='#af4220'
+ add(d,'summary','MCP · '+step.tool+' · '+step.city+(step.ok?' ✓ Получено':' — Ошибка'))
+ add(d,'pre',JSON.stringify(step,null,2))
+ }
+ }catch{box.textContent='Нет связи с приложением. Проверьте запуск сервера.'}
+ input.disabled=form.querySelector('button').disabled=false
+ input.placeholder='А в Казани?'
+ input.focus()
+ window.scrollTo(0,document.body.scrollHeight)
+}
+</script></html>
